@@ -215,8 +215,6 @@ private:
 
 	std::string_view InitD3D();
 	std::string_view Resize(int w, int h);
-
-	bool upload_full_palette = true; ///< True to upload the full palette to the GPU, false to only upload changed entries.
 };
 
 /** The factory for Windows' D3D11 video driver. */
@@ -306,14 +304,12 @@ std::string_view VideoDriver_Win32D3D11::InitD3D()
 		.Format = DXGI_FORMAT_B8G8R8A8_UNORM,
 		.Usage = D3D11_USAGE_DEFAULT,
 		.BindFlags = D3D11_BIND_SHADER_RESOURCE,
-		.CPUAccessFlags = 0,
+		.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE,
 		.MiscFlags = 0
 	};
 
 	result = device->CreateTexture1D(&desc, nullptr, &this->pal_texture);
 	if (FAILED(result)) return "Failed to create texture";
-
-	this->upload_full_palette = true;
 
 	result = device->CreateShaderResourceView(this->pal_texture.Get(), nullptr, &this->pal_texture_srv);
 	if (FAILED(result)) return "Failed to resource view";
@@ -728,10 +724,6 @@ void VideoDriver_Win32D3D11::Paint()
 		MarkWholeScreenDirty();
 	}
 
-	if (this->upload_full_palette) {
-		CopyPalette(this->local_palette, true);
-	}
-
 	if (local_palette.count_dirty != 0) {
 		Blitter *blitter = BlitterFactory::GetCurrentBlitter();
 
@@ -748,8 +740,6 @@ void VideoDriver_Win32D3D11::Paint()
 		};
 
 		device_ctx->UpdateSubresource(pal_texture.Get(), 0, &box, local_palette.palette + local_palette.first_dirty, 256, 0);
-
-		this->upload_full_palette = false;
 
 		if (blitter->UsePaletteAnimation() == Blitter::PaletteAnimation::Blitter) {
 			blitter->PaletteAnimate(local_palette);
